@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Neon Karaokê — TV & Controle Remoto</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Outfit', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            neon: {
+              purple: '#a855f7',
+              magenta: '#ec4899',
+              cyan: '#06b6d4',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- QRCode.js via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    body {
+      background-color: #07070c;
+      color: #f4f4f5;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Fundo animado sutil estilo festa neon */
+    .neon-bg {
+      background:
+        radial-gradient(circle at 15% 20%, rgba(168, 85, 247, 0.18), transparent 40%),
+        radial-gradient(circle at 85% 80%, rgba(236, 72, 153, 0.16), transparent 40%),
+        radial-gradient(circle at 50% 50%, rgba(6, 182, 212, 0.10), transparent 50%),
+        #07070c;
+    }
+
+    .glass-panel {
+      background: rgba(18, 18, 28, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .neon-glow-purple {
+      box-shadow: 0 0 24px rgba(168, 85, 247, 0.35);
+    }
+
+    .neon-glow-cyan {
+      box-shadow: 0 0 24px rgba(6, 182, 212, 0.35);
+    }
+
+    .neon-text-gradient {
+      background: linear-gradient(135deg, #c084fc 0%, #f472b6 50%, #22d3ee 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Animação das reações flutuantes na tela da TV */
+    @keyframes floatUpReaction {
+      0% {
+        transform: translateY(0) scale(0.6) rotate(0deg);
+        opacity: 0;
+      }
+      15% {
+        opacity: 1;
+        transform: translateY(-40px) scale(1.15) rotate(-6deg);
+      }
+      50% {
+        transform: translateY(-220px) scale(1) rotate(6deg);
+        opacity: 0.95;
+      }
+      100% {
+        transform: translateY(-520px) scale(1.25) rotate(-8deg);
+        opacity: 0;
+      }
+    }
+
+    .floating-reaction {
+      position: absolute;
+      bottom: 24px;
+      animation: floatUpReaction 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    /* Container QR Code */
+    .qr-wrapper img,
+    .qr-wrapper canvas {
+      margin: 0 auto;
+      border-radius: 0.75rem;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.03);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(168, 85, 247, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(236, 72, 153, 0.6);
+    }
+  </style>
+</head>
+<body class="neon-bg min-h-screen font-sans antialiased selection:bg-fuchsia-500/30 selection:text-white">
+
+  <!-- Toast de Notificações (Substitui alert()) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- Modal de Confirmação Customizado (Substitui confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="glass-panel rounded-2xl p-6 max-w-sm w-full border border-fuchsia-500/30 shadow-2xl">
+      <h3 id="confirm-title" class="font-display text-xl font-bold text-white mb-2">Confirmar ação</h3>
+      <p id="confirm-message" class="text-zinc-300 text-sm mb-6">Tem certeza?</p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-medium transition">
+          Cancelar
+        </button>
+        <button id="confirm-ok" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 text-white text-sm font-semibold transition">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- TELA 1: INICIAL (ESCOLHA DE MODO)                         -->
+  <!-- ========================================================= -->
+  <main id="view-home" class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-4xl">
+      <!-- Cabeçalho / Logo -->
+      <div class="text-center mb-8 sm:mb-10">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-semibold tracking-wider uppercase mb-4">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+          Sincronização em Tempo Real
+        </div>
+        <h1 class="font-display text-4xl sm:text-6xl font-black tracking-tight mb-3">
+          <span class="neon-text-gradient">NEON KARAOKÊ</span>
+        </h1>
+        <p class="text-zinc-400 text-base sm:text-lg max-w-xl mx-auto">
+          Transforme sua TV no palco da festa. Escaneie o QR Code com o celular para escolher músicas e mandar reações ao vivo.
+        </p>
+      </div>
+
+      <!-- Cards de Escolha de Modo -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Card Modo TV -->
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 flex flex-col justify-between border border-purple-500/25 hover:border-purple-400/50 transition group relative overflow-hidden">
+          <div class="absolute -top-16 -right-16 w-40 h-40 bg-purple-600/20 rounded-full blur-3xl group-hover:bg-purple-500/30 transition"></div>
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-600 flex items-center justify-center text-3xl mb-5 shadow-lg shadow-purple-600/30">
+              📺
+            </div>
+            <h2 class="font-display text-2xl font-bold text-white mb-2">Abrir como TV</h2>
+            <p class="text-zinc-400 text-sm leading-relaxed mb-6">
+              Ideal para a Smart TV, notebook no HDMI ou projetor. Cria uma sala nova com código exclusivo e QR Code para os convidados.
+            </p>
+          </div>
+          <button id="btn-start-tv" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-display font-bold text-lg shadow-lg shadow-fuchsia-600/25 transition active:scale-[0.98] flex items-center justify-center gap-2">
+            <span>Criar Sala na TV</span>
+            <span>→</span>
+          </button>
+        </div>
+
+        <!-- Card Modo Celular -->
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 flex flex-col justify-between border border-cyan-500/25 hover:border-cyan-400/50 transition group relative overflow-hidden">
+          <div class="absolute -top-16 -right-16 w-40 h-40 bg-cyan-500/15 rounded-full blur-3xl group-hover:bg-cyan-400/25 transition"></div>
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-3xl mb-5 shadow-lg shadow-cyan-500/30">
+              📱
+            </div>
+            <h2 class="font-display text-2xl font-bold text-white mb-2">Entrar pelo Celular</h2>
+            <p class="text-zinc-400 text-sm leading-relaxed mb-5">
+              Use seu celular como controle remoto para colocar músicas na fila, pular faixas e animar a festa.
+            </p>
+
+            <form id="form-join-remote" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Código da Sala</label>
+                <input
+                  id="input-room-code"
+                  type="text"
+                  maxlength="4"
+                  placeholder="Ex: A7K2"
+                  autocomplete="off"
+                  required
+                  class="w-full px-4 py-3 rounded-xl bg-zinc-900/90 border border-zinc-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25 outline-none text-white font-display font-bold text-xl tracking-[0.25em] uppercase text-center transition"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Seu Nome (Cantor)</label>
+                <input
+                  id="input-singer-name"
+                  type="text"
+                  maxlength="24"
+                  placeholder="Ex: Lucas, Ana..."
+                  required
+                  class="w-full px-4 py-3 rounded-xl bg-zinc-900/90 border border-zinc-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25 outline-none text-white text-base transition"
+                />
+              </div>
+              <button type="submit" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-display font-bold text-lg shadow-lg shadow-cyan-500/25 transition active:scale-[0.98]">
+                Entrar na Festa 🎤
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status de Conexão -->
+      <div class="mt-6 text-center">
+        <span id="auth-status-badge" class="inline-flex items-center gap-2 text-xs text-zinc-500">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          Conectando ao servidor em tempo real...
+        </span>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- TELA 2: MODO TV (TELA PRINCIPAL 16:9)                     -->
+  <!-- ========================================================= -->
+  <section id="view-tv" class="hidden h-screen w-screen flex-col overflow-hidden bg-[#050508] relative">
+    <!-- Camada de Reações Flutuantes -->
+    <div id="tv-reactions-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-50"></div>
+
+    <!-- Barra Superior da TV -->
+    <header class="h-16 px-4 sm:px-6 flex items-center justify-between border-b border-white/10 bg-zinc-950/90 backdrop-blur-md z-30 shrink-0">
+      <div class="flex items-center gap-3">
+        <span class="font-display font-black text-xl tracking-tight neon-text-gradient">NEON KARAOKÊ</span>
+        <div class="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/15 border border-purple-500/30">
+          <span class="text-xs text-zinc-400">SALA:</span>
+          <span id="tv-header-code" class="font-display font-bold text-cyan-300 tracking-widest">----</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-tv-simulate-remote" title="Abrir controle remoto para testar" class="px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          <span>📱</span>
+          <span class="hidden sm:inline">Testar Controle</span>
+        </button>
+        <button id="btn-tv-toggle-sidebar" title="Mostrar/Ocultar Fila" class="px-3 py-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-xs sm:text-sm font-medium transition">
+          📋 Fila
+        </button>
+        <button id="btn-tv-fullscreen" title="Tela Cheia" class="px-3 py-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-xs sm:text-sm font-medium transition">
+          ⛶
+        </button>
+        <button id="btn-tv-exit" title="Voltar ao Início" class="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-red-500/20 hover:text-red-300 border border-white/10 text-zinc-400 text-xs sm:text-sm transition">
+          Sair
+        </button>
+      </div>
+    </header>
+
+    <!-- Corpo Principal da TV -->
+    <div class="flex-1 flex overflow-hidden relative">
+      <!-- Palco / Player -->
+      <div class="flex-1 flex flex-col relative bg-black overflow-hidden">
+
+        <!-- Estado 1: Tela de Espera (Sem música tocando) -->
+        <div id="tv-idle-screen" class="flex-1 neon-bg flex flex-col items-center justify-center p-6 sm:p-10 text-center">
+          <div class="glass-panel rounded-3xl p-6 sm:p-10 max-w-2xl w-full border border-purple-500/30 neon-glow-purple">
+            <p class="text-cyan-400 font-semibold text-sm uppercase tracking-widest mb-2">Palco Aberto</p>
+            <h2 class="font-display text-3xl sm:text-4xl font-extrabold text-white mb-6">
+              Escaneie para escolher a próxima música! 🎤
+            </h2>
+
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-8 my-6">
+              <!-- QR Code Grande -->
+              <div class="bg-white p-4 rounded-2xl shadow-2xl shrink-0">
+                <div id="tv-qr-large" class="qr-wrapper w-44 h-44 flex items-center justify-center"></div>
+              </div>
+
+              <!-- Código e Instruções -->
+              <div class="text-left space-y-4">
+                <div>
+                  <span class="text-xs text-zinc-400 uppercase tracking-wider font-semibold">Código da Sala</span>
+                  <div id="tv-idle-code" class="font-display text-5xl sm:text-6xl font-black tracking-[0.2em] neon-text-gradient mt-1">
+                    ----
+                  </div>
+                </div>
+                <ol class="text-sm text-zinc-300 space-y-2">
+                  <li class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-purple-600/40 text-purple-200 text-xs font-bold flex items-center justify-center">1</span> Aponte a câmera do celular para o QR Code</li>
+                  <li class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-fuchsia-600/40 text-fuchsia-200 text-xs font-bold flex items-center justify-center">2</span> Digite seu nome</li>
+                  <li class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-cyan-600/40 text-cyan-200 text-xs font-bold flex items-center justify-center">3</span> Escolha uma música e solte a voz!</li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-center gap-3">
+              <button id="btn-tv-copy-link" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-zinc-200 transition">
+                🔗 Copiar Link da Sala
+              </button>
+              <button id="btn-tv-demo-song" class="px-4 py-2 rounded-xl bg-fuchsia-600/25 hover:bg-fuchsia-600/40 border border-fuchsia-500/40 text-xs font-semibold text-fuchsia-200 transition">
+                ✨ Tocar Música de Teste (Evidências)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Estado 2: Player Ativo -->
+        <div id="tv-player-screen" class="hidden flex-1 flex-col relative bg-black">
+          <!-- Container do YouTube IFrame -->
+          <div class="flex-1 relative w-full h-full">
+            <div id="yt-player-container" class="w-full h-full"></div>
+
+            <!-- Overlay de Erro de Incorporação do YouTube -->
+            <div id="tv-error-overlay" class="hidden absolute inset-0 z-20 bg-zinc-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+              <div class="text-5xl mb-4">⚠️</div>
+              <h3 class="font-display text-2xl font-bold text-white mb-2">Vídeo bloqueado pelo YouTube</h3>
+              <p id="tv-error-desc" class="text-zinc-400 max-w-md mb-6 text-sm">
+                O dono deste vídeo desativou a reprodução em outros sites. Você pode pular para a próxima música da fila.
+              </p>
+              <button id="btn-tv-error-skip" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 text-white font-display font-bold shadow-lg transition">
+                ⏭️ Pular para Próxima Música
+              </button>
+            </div>
+          </div>
+
+          <!-- Barra Inferior de Informações & Controles do Anfitrião -->
+          <div class="px-5 py-3.5 bg-zinc-950/95 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 z-20">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-fuchsia-600 to-purple-600 flex items-center justify-center text-lg shrink-0 animate-pulse">
+                🎤
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Cantando agora:</span>
+                  <span id="tv-now-singer" class="text-xs font-bold px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 truncate">--</span>
+                </div>
+                <h3 id="tv-now-title" class="font-display font-bold text-white text-base sm:text-lg truncate">
+                  Carregando música...
+                </h3>
+              </div>
+            </div>
+
+            <!-- Controles Discretos -->
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="btn-tv-playpause" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-semibold transition">
+                ⏯️ Pausar
+              </button>
+              <button id="btn-tv-skip" class="px-4 py-2 rounded-xl bg-purple-600/80 hover:bg-purple-500 text-white text-sm font-semibold transition">
+                ⏭️ Próxima
+              </button>
+              <button id="btn-tv-clear" class="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-red-500/20 hover:text-red-300 border border-white/10 text-zinc-400 text-sm transition" title="Limpar toda a fila">
+                🗑️
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra Lateral da TV (QR Compacto + Fila) -->
+      <aside id="tv-sidebar" class="w-80 lg:w-96 bg-zinc-950/95 border-l border-white/10 flex flex-col shrink-0 transition-all duration-300">
+        <!-- QR Compacto -->
+        <div class="p-4 border-b border-white/10 flex items-center gap-4 bg-gradient-to-r from-purple-950/40 to-cyan-950/30">
+          <div class="bg-white p-1.5 rounded-xl shrink-0">
+            <div id="tv-qr-small" class="qr-wrapper w-20 h-20 flex items-center justify-center"></div>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] uppercase tracking-wider text-cyan-400 font-bold">Peça sua música</p>
+            <div id="tv-sidebar-code" class="font-display text-2xl font-black tracking-widest text-white">----</div>
+            <p class="text-xs text-zinc-400 mt-0.5">Escaneie com o celular</p>
+          </div>
+        </div>
+
+        <!-- Lista da Fila -->
+        <div class="p-4 flex-1 overflow-y-auto">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-display font-bold text-sm uppercase tracking-wider text-zinc-300">Próximas na Fila</h3>
+            <span id="tv-queue-count" class="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold">0</span>
+          </div>
+
+          <div id="tv-queue-list" class="space-y-2.5">
+            <!-- Itens da fila inseridos via JS -->
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- TELA 3: MODO CELULAR (CONTROLE REMOTO MOBILE-FIRST)       -->
+  <!-- ========================================================= -->
+  <section id="view-remote" class="hidden min-h-screen flex-col pb-24">
+    <!-- Header Fixo Mobile -->
+    <header class="sticky top-0 z-30 glass-panel border-b border-white/10 px-4 py-3">
+      <div class="max-w-md mx-auto flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-display font-black text-base neon-text-gradient">NEON KARAOKÊ</span>
+            <span id="remote-room-badge" class="px-2 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 font-display font-bold text-xs tracking-widest">----</span>
+          </div>
+          <p class="text-xs text-zinc-400 mt-0.5">Cantor: <strong id="remote-singer-label" class="text-zinc-200">--</strong></p>
+        </div>
+        <button id="btn-remote-exit" class="px-3 py-1.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 text-xs font-medium transition">
+          Trocar Modo
+        </button>
+      </div>
+    </header>
+
+    <div class="max-w-md w-full mx-auto px-4 pt-4 space-y-4 flex-1">
+      <!-- Card: Tocando Agora + Controles + Reações -->
+      <div class="glass-panel rounded-2xl p-4 border border-purple-500/30">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div class="min-w-0">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-fuchsia-400 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-fuchsia-400 animate-ping"></span>
+              Tocando na TV
+            </span>
+            <h2 id="remote-now-title" class="font-display font-bold text-white text-base truncate mt-0.5">
+              Nenhuma música tocando
+            </h2>
+            <p id="remote-now-singer" class="text-xs text-zinc-400 truncate">Adicione uma música abaixo!</p>
+          </div>
+          <!-- Controles Remotos -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-remote-playpause" class="p-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-white text-sm transition" title="Play/Pause">
+              ⏯️
+            </button>
+            <button id="btn-remote-skip" class="p-2.5 rounded-xl bg-purple-600/80 hover:bg-purple-500 active:scale-95 text-white text-sm transition" title="Pular Música">
+              ⏭️
+            </button>
+          </div>
+        </div>
+
+        <!-- Botões de Reação ao Vivo -->
+        <div class="pt-3 border-t border-white/10">
+          <p class="text-[11px] text-zinc-400 mb-2 font-medium">Mandar reação para a TV:</p>
+          <div class="grid grid-cols-4 gap-2">
+            <button data-reaction="👏" class="btn-reaction py-2.5 rounded-xl bg-zinc-900/90 hover:bg-purple-500/20 border border-white/10 text-xl active:scale-90 transition">👏</button>
+            <button data-reaction="🔥" class="btn-reaction py-2.5 rounded-xl bg-zinc-900/90 hover:bg-orange-500/20 border border-white/10 text-xl active:scale-90 transition">🔥</button>
+            <button data-reaction="❤️" class="btn-reaction py-2.5 rounded-xl bg-zinc-900/90 hover:bg-pink-500/20 border border-white/10 text-xl active:scale-90 transition">❤️</button>
+            <button data-reaction="⭐" class="btn-reaction py-2.5 rounded-xl bg-zinc-900/90 hover:bg-yellow-500/20 border border-white/10 text-xl active:scale-90 transition">⭐</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Abas de Navegação -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-zinc-900/90 border border-white/10">
+        <button id="tab-btn-add" class="py-2.5 rounded-xl font-display font-bold text-sm transition bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow">
+          ➕ Adicionar Música
+        </button>
+        <button id="tab-btn-queue" class="py-2.5 rounded-xl font-display font-bold text-sm transition text-zinc-400 hover:text-white flex items-center justify-center gap-1.5">
+          <span>📋 Fila</span>
+          <span id="remote-tab-queue-count" class="px-2 py-0.5 rounded-full bg-zinc-800 text-xs">0</span>
+        </button>
+      </div>
+
+      <!-- Conteúdo Aba 1: Adicionar Música -->
+      <div id="tab-panel-add" class="space-y-4">
+        <!-- Colar Link do YouTube -->
+        <div class="glass-panel rounded-2xl p-4 border border-cyan-500/25">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-display font-bold text-sm text-white">Colar Link do YouTube</h3>
+            <a id="btn-search-yt-external" href="https://www.youtube.com/results?search_query=karaoke+brasileiro" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-cyan-400 hover:text-cyan-300 flex items-center gap-1">
+              🔍 Buscar no YouTube ↗
+            </a>
+          </div>
+          <form id="form-add-link" class="space-y-3">
+            <input
+              id="input-yt-url"
+              type="url"
+              placeholder="Cole o link (youtube.com/watch?v=... ou youtu.be/...)"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-zinc-700 focus:border-cyan-400 outline-none text-sm text-white"
+            />
+            <input
+              id="input-yt-title"
+              type="text"
+              placeholder="Nome da música (opcional)"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-zinc-700 focus:border-cyan-400 outline-none text-sm text-white"
+            />
+            <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-display font-bold text-sm shadow-lg transition active:scale-[0.98]">
+              Adicionar à Fila 🎵
+            </button>
+          </form>
+        </div>
+
+        <!-- Catálogo Rápido -->
+        <div class="glass-panel rounded-2xl p-4 border border-white/10">
+          <h3 class="font-display font-bold text-sm text-white mb-3">Catálogo Rápido (1 Clique)</h3>
+          <input
+            id="input-catalog-search"
+            type="text"
+            placeholder="Filtrar por música ou artista..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-zinc-700 focus:border-purple-400 outline-none text-sm text-white mb-3"
+          />
+          <div id="catalog-list" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+            <!-- Músicas do catálogo inseridas via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Conteúdo Aba 2: Fila em Tempo Real -->
+      <div id="tab-panel-queue" class="hidden space-y-2.5">
+        <div id="remote-queue-list" class="space-y-2.5">
+          <!-- Fila renderizada via JS -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- MODAL SIMULADOR DE CONTROLE REMOTO (PARA TESTE NA TV)     -->
+  <!-- ========================================================= -->
+  <div id="sim-remote-modal" class="fixed inset-0 z-[80] hidden items-center justify-end bg-black/60 backdrop-blur-sm">
+    <div class="w-full max-w-md h-full bg-[#090910] border-l border-purple-500/30 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-zinc-950 border-b border-white/10 flex items-center justify-between">
+        <span class="font-display font-bold text-sm text-cyan-300">📱 Simulador de Celular (Mesma Sala)</span>
+        <button id="btn-close-sim-remote" class="px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold">
+          Fechar ✕
+        </button>
+      </div>
+      <div id="sim-remote-body" class="flex-1 overflow-y-auto p-4 space-y-4">
+        <div class="flex items-center gap-2">
+          <input id="sim-singer-name" type="text" value="Convidado VIP" placeholder="Seu nome" class="flex-1 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-sm text-white outline-none focus:border-cyan-400" />
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <button data-reaction="👏" class="btn-sim-reaction py-2 rounded-xl bg-zinc-900 hover:bg-purple-500/20 border border-white/10 text-xl active:scale-90 transition">👏</button>
+          <button data-reaction="🔥" class="btn-sim-reaction py-2 rounded-xl bg-zinc-900 hover:bg-orange-500/20 border border-white/10 text-xl active:scale-90 transition">🔥</button>
+          <button data-reaction="❤️" class="btn-sim-reaction py-2 rounded-xl bg-zinc-900 hover:bg-pink-500/20 border border-white/10 text-xl active:scale-90 transition">❤️</button>
+          <button data-reaction="⭐" class="btn-sim-reaction py-2 rounded-xl bg-zinc-900 hover:bg-yellow-500/20 border border-white/10 text-xl active:scale-90 transition">⭐</button>
+        </div>
+        <div class="border-t border-white/10 pt-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Adicionar do Catálogo</p>
+          <div id="sim-catalog-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- LÓGICA DA APLICAÇÃO + FIREBASE + YOUTUBE IFRAME API       -->
+  <!-- ========================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ---------------------------------------------------------
+    // 1. CONFIGURAÇÃO DO FIREBASE E VARIÁVEIS DE AMBIENTE
+    // ---------------------------------------------------------
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'neon-karaoke-default';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let app = null;
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+
+    // Estado local da aplicação
+    const state = {
+      mode: 'home', // 'home' | 'tv' | 'remote'
+      roomCode: '',
+      singerName: '',
+      roomData: null,
+      unsubscribeRoom: null,
+      ytPlayer: null,
+      ytReady: false,
+      currentPlayingId: null,
+      lastProcessedCommandTs: 0,
+      lastProcessedReactionId: null,
+      sidebarOpen: true,
+    };
+
+    // Catálogo Rápido com vídeos de Karaokê reais do YouTube
+    const QUICK_CATALOG = [
+      { title: "Evidências (Karaokê)", artist: "Chitãozinho & Xororó", videoId: "9gX0h7_m2yI" },
+      { title: "Tempo Perdido (Karaokê)", artist: "Legião Urbana", videoId: "6Y7fG2zN0x8" },
+      { title: "Cheia de Manias (Karaokê)", artist: "Raça Negra", videoId: "u2x2tA0vY4E" },
+      { title: "Garota de Ipanema (Karaokê)", artist: "Tom Jobim & Vinicius", videoId: "r-K33V8t-9k" },
+      { title: "Bohemian Rhapsody (Karaoke)", artist: "Queen", videoId: "t1B5n7_4X_w" },
+      { title: "Shallow (Karaoke)", artist: "Lady Gaga & Bradley Cooper", videoId: "7p0R4u_4k4I" },
+      { title: "Anna Júlia (Karaokê)", artist: "Los Hermanos", videoId: "v5uQ9m3T2jE" },
+      { title: "Dormi na Praça (Karaokê)", artist: "Bruno & Marrone", videoId: "4x4V5n7B8kM" },
+      { title: "I Want It That Way (Karaoke)", artist: "Backstreet Boys", videoId: "q3M9Z7f3L4U" },
+      { title: "Total Eclipse of the Heart (Karaoke)", artist: "Bonnie Tyler", videoId: "s8f4G6h2J1K" },
+      { title: "Fio de Cabelo (Karaokê)", artist: "Chitãozinho & Xororó", videoId: "w9H2K5j4L8M" },
+      { title: "Aquarela (Karaokê)", artist: "Toquinho", videoId: "x2J5L8k3N9P" },
+    ];
+
+    // ---------------------------------------------------------
+    // 2. UTILITÁRIOS DE UI (TOASTS, MODAL, CLIPBOARD, PARSER)
+    // ---------------------------------------------------------
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'border-cyan-500/40 bg-zinc-900/95 text-cyan-100',
+        success: 'border-emerald-500/40 bg-zinc-900/95 text-emerald-100',
+        error: 'border-red-500/40 bg-zinc-900/95 text-red-100',
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl backdrop-blur-md text-sm font-medium transition-all duration-300 translate-x-4 opacity-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-x-4', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-x-4', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function showConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const btnOk = document.getElementById('confirm-ok');
+        const btnCancel = document.getElementById('confirm-cancel');
+
+        const cleanup = (result) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          btnOk.onclick = null;
+          btnCancel.onclick = null;
+          resolve(result);
+        };
+
+        btnOk.onclick = () => cleanup(true);
+        btnCancel.onclick = () => cleanup(false);
+      });
+    }
+
+    function copyTextFallback(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Link da sala copiado!', 'success');
+      } catch (err) {
+        showToast('Não foi possível copiar o link.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    function extractYouTubeId(url) {
+      if (!url) return null;
+      const trimmed = url.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      const patterns = [
+        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+        /[?&]v=([a-zA-Z0-9_-]{11})/
+      ];
+      for (const regex of patterns) {
+        const match = trimmed.match(regex);
+        if (match && match[1]) return match[1];
+      }
+      return null;
+    }
+
+    function getRoomShareUrl(code) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', code);
+        url.searchParams.set('mode', 'remote');
+        return url.toString();
+      } catch {
+        return `?room=${code}&mode=remote`;
+      }
+    }
+
+    function renderQRCode(elementId, text, size) {
+      const container = document.getElementById(elementId);
+      if (!container) return;
+      container.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(container, {
+          text,
+          width: size,
+          height: size,
+          colorDark: "#09090b",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 3. INICIALIZAÇÃO DO FIREBASE (AUTH PRIMEIRO - REGRA 3)
+    // ---------------------------------------------------------
+    async function initFirebase() {
+      const badge = document.getElementById('auth-status-badge');
+      if (!firebaseConfig) {
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500"></span> Configuração do servidor indisponível.';
+        return;
+      }
+
+      try {
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // Prioridade ao __initial_auth_token antes do login anônimo
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Pronto para cantar! Conectado em tempo real.';
+      } catch (err) {
+        console.error('Erro ao inicializar Firebase:', err);
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500"></span> Erro de conexão. Recarregue a página.';
+        showToast('Erro ao conectar ao servidor em tempo real.', 'error');
+      }
+    }
+
+    // Caminho estrito conforme Regra 1: /artifacts/{appId}/public/data/karaoke_rooms/{roomCode}
+    function getRoomRef(roomCode) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'karaoke_rooms', roomCode);
+    }
+
+    // ---------------------------------------------------------
+    // 4. YOUTUBE IFRAME PLAYER API
+    // ---------------------------------------------------------
+    function loadYouTubeAPI() {
+      if (window.YT && window.YT.Player) {
+        state.ytReady = true;
+        return;
+      }
+      const tag = document.createElement('script');
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+    }
+
+    window.onYouTubeIframeAPIReady = function () {
+      state.ytReady = true;
+      if (state.mode === 'tv' && state.roomData?.currentSong) {
+        playSongOnTV(state.roomData.currentSong);
+      }
+    };
+
+    function playSongOnTV(song) {
+      if (!song) return;
+      document.getElementById('tv-error-overlay').classList.add('hidden');
+      document.getElementById('tv-now-title').textContent = song.title;
+      document.getElementById('tv-now-singer').textContent = song.addedBy;
+
+      if (!state.ytReady) return;
+
+      if (state.ytPlayer && typeof state.ytPlayer.loadVideoById === 'function') {
+        state.ytPlayer.loadVideoById(song.videoId);
+      } else {
+        const container = document.getElementById('yt-player-container');
+        container.innerHTML = '<div id="yt-player-el" class="w-full h-full"></div>';
+        state.ytPlayer = new YT.Player('yt-player-el', {
+          width: '100%',
+          height: '100%',
+          videoId: song.videoId,
+          playerVars: {
+            autoplay: 1,
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1
+          },
+          events: {
+            onReady: (e) => {
+              e.target.playVideo();
+            },
+            onStateChange: (e) => {
+              if (e.data === YT.PlayerState.ENDED) {
+                advanceToNextSong();
+              } else if (e.data === YT.PlayerState.PLAYING) {
+                document.getElementById('btn-tv-playpause').textContent = '⏸️ Pausar';
+              } else if (e.data === YT.PlayerState.PAUSED) {
+                document.getElementById('btn-tv-playpause').textContent = '▶️ Continuar';
+              }
+            },
+            onError: (e) => {
+              console.warn('YouTube Player Error:', e.data);
+              document.getElementById('tv-error-overlay').classList.remove('hidden');
+            }
+          }
+        });
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 5. OPERAÇÕES DE SALA NO FIRESTORE
+    // ---------------------------------------------------------
+    async function createTVRoom() {
+      if (!currentUser || !db) {
+        showToast('Aguarde a conexão com o servidor...', 'info');
+        return;
+      }
+
+      const code = generateRoomCode();
+      const roomRef = getRoomRef(code);
+
+      try {
+        await setDoc(roomRef, {
+          code,
+          createdAt: Date.now(),
+          hostUid: currentUser.uid,
+          currentSong: null,
+          queue: [],
+          playbackState: 'idle',
+          command: null,
+          lastReaction: null
+        });
+
+        state.roomCode = code;
+        switchView('tv');
+        setupTVRoomUI(code);
+        subscribeToRoom(code);
+        showToast(`Sala ${code} criada com sucesso!`, 'success');
+      } catch (err) {
+        console.error('Erro ao criar sala:', err);
+        showToast('Erro ao criar sala na TV.', 'error');
+      }
+    }
+
+    async function joinRemoteRoom(code, singerName) {
+      if (!currentUser || !db) {
+        showToast('Aguarde a conexão com o servidor...', 'info');
+        return;
+      }
+
+      const normalizedCode = code.trim().toUpperCase();
+      if (normalizedCode.length !== 4) {
+        showToast('O código da sala deve ter 4 caracteres.', 'error');
+        return;
+      }
+
+      try {
+        const roomRef = getRoomRef(normalizedCode);
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) {
+          showToast(`Sala "${normalizedCode}" não encontrada. Verifique o código na TV.`, 'error');
+          return;
+        }
+
+        state.roomCode = normalizedCode;
+        state.singerName = singerName.trim() || 'Cantor';
+        switchView('remote');
+        document.getElementById('remote-room-badge').textContent = normalizedCode;
+        document.getElementById('remote-singer-label').textContent = state.singerName;
+        subscribeToRoom(normalizedCode);
+        showToast(`Conectado à sala ${normalizedCode}!`, 'success');
+      } catch (err) {
+        console.error('Erro ao entrar na sala:', err);
+        showToast('Erro ao entrar na sala.', 'error');
+      }
+    }
+
+    function subscribeToRoom(code) {
+      if (state.unsubscribeRoom) {
+        state.unsubscribeRoom();
+        state.unsubscribeRoom = null;
+      }
+      if (!currentUser || !db) return;
+
+      const roomRef = getRoomRef(code);
+      state.unsubscribeRoom = onSnapshot(
+        roomRef,
+        (snapshot) => {
+          if (!snapshot.exists()) return;
+          const data = snapshot.data();
+          state.roomData = data;
+
+          if (state.mode === 'tv') {
+            handleTVRoomUpdate(data);
+          } else if (state.mode === 'remote') {
+            handleRemoteRoomUpdate(data);
+          }
+        },
+        (error) => {
+          console.error('Erro no onSnapshot da sala:', error);
+          showToast('Conexão com a sala interrompida.', 'error');
+        }
+      );
+    }
+
+    async function addSongToRoom(videoId, title, singerNameOverride = null) {
+      if (!currentUser || !db || !state.roomCode || !state.roomData) return;
+
+      const singer = singerNameOverride || state.singerName || 'Anfitrião';
+      const newSong = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        videoId,
+        title: title.trim() || 'Música do YouTube',
+        addedBy: singer,
+        addedByUid: currentUser.uid,
+        addedAt: Date.now()
+      };
+
+      const roomRef = getRoomRef(state.roomCode);
+      const currentQueue = Array.isArray(state.roomData.queue) ? state.roomData.queue : [];
+
+      try {
+        if (!state.roomData.currentSong) {
+          await updateDoc(roomRef, {
+            currentSong: newSong,
+            playbackState: 'playing'
+          });
+        } else {
+          await updateDoc(roomRef, {
+            queue: [...currentQueue, newSong]
+          });
+        }
+        showToast(`"${newSong.title}" adicionada! 🎤`, 'success');
+      } catch (err) {
+        console.error('Erro ao adicionar música:', err);
+        showToast('Não foi possível adicionar a música.', 'error');
+      }
+    }
+
+    async function removeSongFromQueue(songId) {
+      if (!currentUser || !db || !state.roomCode || !state.roomData) return;
+      const currentQueue = Array.isArray(state.roomData.queue) ? state.roomData.queue : [];
+      const updatedQueue = currentQueue.filter((item) => item.id !== songId);
+
+      try {
+        await updateDoc(getRoomRef(state.roomCode), { queue: updatedQueue });
+        showToast('Música removida da fila.', 'info');
+      } catch (err) {
+        console.error('Erro ao remover música:', err);
+        showToast('Erro ao remover música.', 'error');
+      }
+    }
+
+    async function advanceToNextSong() {
+      if (!currentUser || !db || !state.roomCode || !state.roomData) return;
+      const currentQueue = Array.isArray(state.roomData.queue) ? [...state.roomData.queue] : [];
+      const nextSong = currentQueue.shift() || null;
+
+      try {
+        await updateDoc(getRoomRef(state.roomCode), {
+          currentSong: nextSong,
+          queue: currentQueue,
+          playbackState: nextSong ? 'playing' : 'idle'
+        });
+      } catch (err) {
+        console.error('Erro ao avançar música:', err);
+      }
+    }
+
+    async function clearRoomQueue() {
+      if (!currentUser || !db || !state.roomCode) return;
+      try {
+        await updateDoc(getRoomRef(state.roomCode), {
+          currentSong: null,
+          queue: [],
+          playbackState: 'idle'
+        });
+        showToast('Fila limpa com sucesso.', 'info');
+      } catch (err) {
+        console.error('Erro ao limpar fila:', err);
+      }
+    }
+
+    async function sendRemoteCommand(type) {
+      if (!currentUser || !db || !state.roomCode) return;
+      try {
+        await updateDoc(getRoomRef(state.roomCode), {
+          command: {
+            type,
+            timestamp: Date.now(),
+            by: state.singerName || 'Controle'
+          }
+        });
+      } catch (err) {
+        console.error('Erro ao enviar comando:', err);
+      }
+    }
+
+    async function sendReaction(emoji, singerNameOverride = null) {
+      if (!currentUser || !db || !state.roomCode) return;
+      try {
+        await updateDoc(getRoomRef(state.roomCode), {
+          lastReaction: {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            emoji,
+            by: singerNameOverride || state.singerName || 'Fã',
+            timestamp: Date.now()
+          }
+        });
+      } catch (err) {
+        console.error('Erro ao enviar reação:', err);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 6. ATUALIZAÇÃO DAS INTERFACES (TV E CELULAR)
+    // ---------------------------------------------------------
+    function switchView(mode) {
+      state.mode = mode;
+      document.getElementById('view-home').classList.toggle('hidden', mode !== 'home');
+      document.getElementById('view-tv').classList.toggle('hidden', mode !== 'tv');
+      document.getElementById('view-tv').classList.toggle('flex', mode === 'tv');
+      document.getElementById('view-remote').classList.toggle('hidden', mode !== 'remote');
+      document.getElementById('view-remote').classList.toggle('flex', mode === 'remote');
+    }
+
+    function setupTVRoomUI(code) {
+      document.getElementById('tv-header-code').textContent = code;
+      document.getElementById('tv-idle-code').textContent = code.split('').join(' ');
+      document.getElementById('tv-sidebar-code').textContent = code;
+
+      const shareUrl = getRoomShareUrl(code);
+      renderQRCode('tv-qr-large', shareUrl, 176);
+      renderQRCode('tv-qr-small', shareUrl, 80);
+    }
+
+    function handleTVRoomUpdate(data) {
+      const idleScreen = document.getElementById('tv-idle-screen');
+      const playerScreen = document.getElementById('tv-player-screen');
+
+      // 1. Atualizar Player / Tela de Espera
+      if (data.currentSong) {
+        idleScreen.classList.add('hidden');
+        playerScreen.classList.remove('hidden');
+        playerScreen.classList.add('flex');
+
+        if (state.currentPlayingId !== data.currentSong.id) {
+          state.currentPlayingId = data.currentSong.id;
+          playSongOnTV(data.currentSong);
+        }
+      } else {
+        idleScreen.classList.remove('hidden');
+        playerScreen.classList.add('hidden');
+        playerScreen.classList.remove('flex');
+        state.currentPlayingId = null;
+        if (state.ytPlayer && typeof state.ytPlayer.stopVideo === 'function') {
+          state.ytPlayer.stopVideo();
+        }
+      }
+
+      // 2. Processar comandos remotos (Play/Pause, Skip)
+      if (data.command && data.command.timestamp > state.lastProcessedCommandTs) {
+        state.lastProcessedCommandTs = data.command.timestamp;
+        if (data.command.type === 'togglePlay' && state.ytPlayer && typeof state.ytPlayer.getPlayerState === 'function') {
+          const ytState = state.ytPlayer.getPlayerState();
+          if (ytState === YT.PlayerState.PLAYING) {
+            state.ytPlayer.pauseVideo();
+          } else {
+            state.ytPlayer.playVideo();
+          }
+        } else if (data.command.type === 'skip') {
+          advanceToNextSong();
+        }
+      }
+
+      // 3. Processar Reações Flutuantes
+      if (data.lastReaction && data.lastReaction.id !== state.lastProcessedReactionId) {
+        state.lastProcessedReactionId = data.lastReaction.id;
+        spawnFloatingReaction(data.lastReaction.emoji, data.lastReaction.by);
+      }
+
+      // 4. Renderizar Fila na Barra Lateral da TV
+      const queue = Array.isArray(data.queue) ? data.queue : [];
+      document.getElementById('tv-queue-count').textContent = queue.length;
+      const listEl = document.getElementById('tv-queue-list');
+
+      if (queue.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-2xl border border-dashed border-white/10 text-zinc-500 text-xs">
+            Nenhuma música aguardando.<br/>Use o celular para adicionar!
+          </div>
+        `;
+      } else {
+        listEl.innerHTML = queue.map((song, idx) => `
+          <div class="p-3 rounded-xl bg-zinc-900/90 border border-white/5 flex items-center gap-3">
+            <span class="w-6 h-6 rounded-lg bg-purple-500/20 text-purple-300 font-display font-bold text-xs flex items-center justify-center shrink-0">
+              ${idx + 1}
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold text-white truncate">${escapeHtml(song.title)}</p>
+              <p class="text-xs text-fuchsia-400 truncate">🎤 ${escapeHtml(song.addedBy)}</p>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function spawnFloatingReaction(emoji, sender) {
+      const layer = document.getElementById('tv-reactions-layer');
+      const el = document.createElement('div');
+      const leftPercent = 12 + Math.random() * 70;
+      el.className = 'floating-reaction flex flex-col items-center';
+      el.style.left = `${leftPercent}%`;
+      el.innerHTML = `
+        <span class="text-5xl drop-shadow-[0_0_14px_rgba(236,72,153,0.8)]">${emoji}</span>
+        <span class="mt-1 px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[11px] font-semibold text-white whitespace-nowrap">
+          ${escapeHtml(sender)}
+        </span>
+      `;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 3300);
+    }
+
+    function handleRemoteRoomUpdate(data) {
+      // Tocando Agora
+      const titleEl = document.getElementById('remote-now-title');
+      const singerEl = document.getElementById('remote-now-singer');
+
+      if (data.currentSong) {
+        titleEl.textContent = data.currentSong.title;
+        singerEl.textContent = `Cantando: ${data.currentSong.addedBy}`;
+      } else {
+        titleEl.textContent = 'Nenhuma música tocando';
+        singerEl.textContent = 'Adicione uma música abaixo!';
+      }
+
+      // Fila no Celular
+      const queue = Array.isArray(data.queue) ? data.queue : [];
+      document.getElementById('remote-tab-queue-count').textContent = queue.length;
+      const queueEl = document.getElementById('remote-queue-list');
+
+      if (queue.length === 0) {
+        queueEl.innerHTML = `
+          <div class="glass-panel rounded-2xl p-8 text-center text-zinc-400 text-sm">
+            A fila está vazia no momento. 🎵
+          </div>
+        `;
+      } else {
+        queueEl.innerHTML = queue.map((song, idx) => {
+          const isMine = currentUser && song.addedByUid === currentUser.uid;
+          return `
+            <div class="glass-panel rounded-2xl p-3.5 flex items-center justify-between gap-3 border ${isMine ? 'border-cyan-500/40' : 'border-white/10'}">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-7 h-7 rounded-xl bg-purple-500/20 text-purple-300 font-display font-bold text-xs flex items-center justify-center shrink-0">
+                  ${idx + 1}
+                </span>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-white truncate">${escapeHtml(song.title)}</p>
+                  <p class="text-xs text-zinc-400 truncate">Pedido por <span class="text-fuchsia-300 font-medium">${escapeHtml(song.addedBy)}</span></p>
+                </div>
+              </div>
+              ${isMine ? `
+                <button data-remove-id="${song.id}" class="btn-remove-song p-2 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-300 text-xs transition shrink-0" title="Remover minha música">
+                  🗑️
+                </button>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+
+        queueEl.querySelectorAll('.btn-remove-song').forEach((btn) => {
+          btn.addEventListener('click', () => removeSongFromQueue(btn.dataset.removeId));
+        });
+      }
+    }
+
+    function renderCatalog(filterText = '') {
+      const term = filterText.trim().toLowerCase();
+      const filtered = QUICK_CATALOG.filter(
+        (item) => item.title.toLowerCase().includes(term) || item.artist.toLowerCase().includes(term)
+      );
+
+      const listEl = document.getElementById('catalog-list');
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<p class="text-xs text-zinc-500 text-center py-4">Nenhuma música encontrada no catálogo rápido.</p>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((song) => `
+        <div class="p-3 rounded-xl bg-zinc-900/90 border border-white/5 hover:border-purple-500/40 flex items-center justify-between gap-3 transition">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-white truncate">${escapeHtml(song.title)}</p>
+            <p class="text-xs text-zinc-400 truncate">${escapeHtml(song.artist)}</p>
+          </div>
+          <button
+            data-vid="${song.videoId}"
+            data-title="${escapeHtml(song.title + ' - ' + song.artist)}"
+            class="btn-catalog-add px-3 py-1.5 rounded-xl bg-purple-600/25 hover:bg-purple-600 text-purple-200 hover:text-white border border-purple-500/30 text-xs font-bold transition shrink-0"
+          >
+            + Fila
+          </button>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.btn-catalog-add').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          addSongToRoom(btn.dataset.vid, btn.dataset.title);
+        });
+      });
+    }
+
+    function renderSimCatalog() {
+      const simList = document.getElementById('sim-catalog-list');
+      simList.innerHTML = QUICK_CATALOG.slice(0, 8).map((song) => `
+        <div class="p-2.5 rounded-xl bg-zinc-900 border border-white/5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-white truncate">${escapeHtml(song.title)}</p>
+            <p class="text-[11px] text-zinc-400 truncate">${escapeHtml(song.artist)}</p>
+          </div>
+          <button
+            data-vid="${song.videoId}"
+            data-title="${escapeHtml(song.title + ' - ' + song.artist)}"
+            class="btn-sim-add px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500 text-cyan-200 hover:text-white text-xs font-bold transition shrink-0"
+          >
+            + Fila
+          </button>
+        </div>
+      `).join('');
+
+      simList.querySelectorAll('.btn-sim-add').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const simName = document.getElementById('sim-singer-name').value.trim() || 'Convidado VIP';
+          addSongToRoom(btn.dataset.vid, btn.dataset.title, simName);
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ---------------------------------------------------------
+    // 7. EVENT LISTENERS E BOOTSTRAP
+    // ---------------------------------------------------------
+    function bindEvents() {
+      // Tela Inicial
+      document.getElementById('btn-start-tv').addEventListener('click', createTVRoom);
+
+      document.getElementById('form-join-remote').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const code = document.getElementById('input-room-code').value;
+        const name = document.getElementById('input-singer-name').value;
+        joinRemoteRoom(code, name);
+      });
+
+      // Controles da TV
+      document.getElementById('btn-tv-copy-link').addEventListener('click', () => {
+        copyTextFallback(getRoomShareUrl(state.roomCode));
+      });
+
+      document.getElementById('btn-tv-demo-song').addEventListener('click', () => {
+        const demo = QUICK_CATALOG[0];
+        addSongToRoom(demo.videoId, `${demo.title} - ${demo.artist}`, 'Teste TV');
+      });
+
+      document.getElementById('btn-tv-playpause').addEventListener('click', () => {
+        if (state.ytPlayer && typeof state.ytPlayer.getPlayerState === 'function') {
+          const ytState = state.ytPlayer.getPlayerState();
+          if (ytState === YT.PlayerState.PLAYING) {
+            state.ytPlayer.pauseVideo();
+          } else {
+            state.ytPlayer.playVideo();
+          }
+        }
+      });
+
+      document.getElementById('btn-tv-skip').addEventListener('click', advanceToNextSong);
+      document.getElementById('btn-tv-error-skip').addEventListener('click', advanceToNextSong);
+
+      document.getElementById('btn-tv-clear').addEventListener('click', async () => {
+        const ok = await showConfirm('Limpar fila?', 'Isso vai parar a música atual e remover todas as músicas da fila.');
+        if (ok) clearRoomQueue();
+      });
+
+      document.getElementById('btn-tv-toggle-sidebar').addEventListener('click', () => {
+        state.sidebarOpen = !state.sidebarOpen;
+        document.getElementById('tv-sidebar').classList.toggle('hidden', !state.sidebarOpen);
+      });
+
+      document.getElementById('btn-tv-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+
+      document.getElementById('btn-tv-exit').addEventListener('click', () => {
+        if (state.unsubscribeRoom) state.unsubscribeRoom();
+        if (state.ytPlayer && typeof state.ytPlayer.stopVideo === 'function') state.ytPlayer.stopVideo();
+        switchView('home');
+      });
+
+      // Simulador de Controle Remoto na TV
+      document.getElementById('btn-tv-simulate-remote').addEventListener('click', () => {
+        renderSimCatalog();
+        document.getElementById('sim-remote-modal').classList.remove('hidden');
+        document.getElementById('sim-remote-modal').classList.add('flex');
+      });
+
+      document.getElementById('btn-close-sim-remote').addEventListener('click', () => {
+        document.getElementById('sim-remote-modal').classList.add('hidden');
+        document.getElementById('sim-remote-modal').classList.remove('flex');
+      });
+
+      document.querySelectorAll('.btn-sim-reaction').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const simName = document.getElementById('sim-singer-name').value.trim() || 'Convidado VIP';
+          sendReaction(btn.dataset.reaction, simName);
+        });
+      });
+
+      // Controles do Celular (Remoto)
+      document.getElementById('btn-remote-exit').addEventListener('click', () => {
+        if (state.unsubscribeRoom) state.unsubscribeRoom();
+        switchView('home');
+      });
+
+      document.getElementById('btn-remote-playpause').addEventListener('click', () => sendRemoteCommand('togglePlay'));
+      document.getElementById('btn-remote-skip').addEventListener('click', () => sendRemoteCommand('skip'));
+
+      document.querySelectorAll('.btn-reaction').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sendReaction(btn.dataset.reaction);
+          showToast(`Reação ${btn.dataset.reaction} enviada!`, 'info');
+        });
+      });
+
+      // Abas do Celular
+      const tabBtnAdd = document.getElementById('tab-btn-add');
+      const tabBtnQueue = document.getElementById('tab-btn-queue');
+      const panelAdd = document.getElementById('tab-panel-add');
+      const panelQueue = document.getElementById('tab-panel-queue');
+
+      tabBtnAdd.addEventListener('click', () => {
+        tabBtnAdd.className = 'py-2.5 rounded-xl font-display font-bold text-sm transition bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow';
+        tabBtnQueue.className = 'py-2.5 rounded-xl font-display font-bold text-sm transition text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+        panelAdd.classList.remove('hidden');
+        panelQueue.classList.add('hidden');
+      });
+
+      tabBtnQueue.addEventListener('click', () => {
+        tabBtnQueue.className = 'py-2.5 rounded-xl font-display font-bold text-sm transition bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow flex items-center justify-center gap-1.5';
+        tabBtnAdd.className = 'py-2.5 rounded-xl font-display font-bold text-sm transition text-zinc-400 hover:text-white';
+        panelQueue.classList.remove('hidden');
+        panelAdd.classList.add('hidden');
+      });
+
+      // Formulário de Link do YouTube
+      document.getElementById('form-add-link').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const urlInput = document.getElementById('input-yt-url');
+        const titleInput = document.getElementById('input-yt-title');
+        const videoId = extractYouTubeId(urlInput.value);
+
+        if (!videoId) {
+          showToast('Link do YouTube inválido. Cole uma URL válida.', 'error');
+          return;
+        }
+
+        addSongToRoom(videoId, titleInput.value.trim() || `Karaokê (${videoId})`);
+        urlInput.value = '';
+        titleInput.value = '';
+      });
+
+      // Filtro do Catálogo Rápido
+      document.getElementById('input-catalog-search').addEventListener('input', (e) => {
+        renderCatalog(e.target.value);
+      });
+    }
+
+    // Verifica parâmetros da URL (?room=XXXX&mode=remote)
+    function checkUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      const room = params.get('room');
+      if (room) {
+        const inputCode = document.getElementById('input-room-code');
+        inputCode.value = room.toUpperCase().slice(0, 4);
+        document.getElementById('input-singer-name').focus();
+      }
+    }
+
+    // Inicialização geral
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadYouTubeAPI();
+      bindEvents();
+      renderCatalog();
+      checkUrlParams();
+      await initFirebase();
+    });
+  </script>
+</body>
+</html>
